@@ -1,0 +1,8 @@
+# The trash of another volume shows in the trash, and a change to it shows without a reload: what another
+# program takes out of it, or Empty Trash takes out of it after the home trash, is gone from the rows.
+open trash:///
+wait-row Kaufbeleg.eml
+expect-rows 1
+run rm "$T/volumes/.Trash-$(id -u)/files/Kaufbeleg.eml" "$T/volumes/.Trash-$(id -u)/info/Kaufbeleg.eml.trashinfo"
+wait-no-row Kaufbeleg.eml
+expect-rows 0

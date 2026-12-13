@@ -75,6 +75,10 @@ export FAILBRAUWSER_SSH_CONFIG="${FAILBRAUWSER_SSH_CONFIG:-$T/ssh_config}"
 # …and so do this machine's own mkfs programs: a scenario's format window offers the tools the scenario put
 # into this folder, so it answers the same on every machine (README: *Over there every mkfs this machine has*).
 export FAILBRAUWSER_MKFS_PATH="${FAILBRAUWSER_MKFS_PATH:-$T/mkfs}"
+# …and so does the trash of every volume this machine has mounted: the trash page and *Empty Trash* reach the
+# trash of this one folder instead, as if it were the top of a volume, so a scenario that empties the trash never deletes what the
+# user put into the trash of a USB stick or another mounted drive.
+export FAILBRAUWSER_VOLUME_TOPS="$T/volumes"
 exec dbus-run-session -- bash -c '
   unset DISPLAY
   before=$(ls "$XDG_RUNTIME_DIR" | grep -E "^wayland-[0-9]+$" | sort)

@@ -47,7 +47,7 @@ struct State {
     by_name: HashMap<OsString, u64>,
     next_key: u64,
     generation: u64,
-    monitor: Option<gio::FileMonitor>,
+    monitors: Vec<gio::FileMonitor>,
     refresh_scheduled: bool,
     /// A re-read is on its way (polling waits for it).
     reading: bool,
@@ -218,7 +218,7 @@ impl Pane {
                 by_name: HashMap::new(),
                 next_key: 1,
                 generation: 0,
-                monitor: None,
+                monitors: Vec::new(),
                 reading: false,
                 refresh_scheduled: false,
                 pending_select: None,
@@ -637,7 +637,7 @@ impl Pane {
             st.generation += 1;
             st.loading = true;
             st.error = None;
-            st.monitor = None;
+            st.monitors.clear();
             st.refresh_scheduled = false;
             if fresh {
                 st.all.clear();
@@ -911,21 +911,24 @@ impl Pane {
             self.poll_recycle_bin();
             return;
         }
-        let Some(path) = backend::watch_path(loc) else { return };
-        let file = gio::File::for_path(&path);
-        let Ok(monitor) = file.monitor(gio::FileMonitorFlags::WATCH_MOVES, gio::Cancellable::NONE) else {
-            return;
-        };
-        let weak = self.weak.borrow().clone();
-        monitor.connect_changed(move |_, _, _, ev| {
-            if matches!(ev, gio::FileMonitorEvent::ChangesDoneHint | gio::FileMonitorEvent::PreUnmount) {
-                return;
-            }
-            if let Some(p) = weak.upgrade() {
-                p.schedule_refresh();
-            }
-        });
-        self.st.borrow_mut().monitor = Some(monitor);
+        let mut monitors = Vec::new();
+        for path in backend::watch_paths(loc) {
+            let file = gio::File::for_path(&path);
+            let Ok(monitor) = file.monitor(gio::FileMonitorFlags::WATCH_MOVES, gio::Cancellable::NONE) else {
+                continue;
+            };
+            let weak = self.weak.borrow().clone();
+            monitor.connect_changed(move |_, _, _, ev| {
+                if matches!(ev, gio::FileMonitorEvent::ChangesDoneHint | gio::FileMonitorEvent::PreUnmount) {
+                    return;
+                }
+                if let Some(p) = weak.upgrade() {
+                    p.schedule_refresh();
+                }
+            });
+            monitors.push(monitor);
+        }
+        self.st.borrow_mut().monitors = monitors;
     }
 
     /// A share is read again every few seconds while its window is in use and the folder is
@@ -1159,7 +1162,7 @@ impl Pane {
             st.generation += 1;
             st.loading = false;
             st.error = None;
-            st.monitor = None;
+            st.monitors.clear();
             st.all.clear();
             st.generation
         };
