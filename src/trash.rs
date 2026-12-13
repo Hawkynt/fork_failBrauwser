@@ -128,22 +128,34 @@ pub fn trash_dirs() -> Vec<TrashDir> {
     Vec::new()
 }
 
+/// The environment variable naming the folders that stand in for the tops of the other mounted volumes, whose
+/// trash folders are read instead of the machine's own: the self-test sets it, so a scenario that empties the
+/// trash empties only its own folders, never the trash of a volume the machine has mounted.
+pub const VOLUME_SEAM: &str = "FAILBRAUWSER_VOLUME_TOPS";
+
 #[cfg(unix)]
 fn unix_trash_dirs() -> Vec<TrashDir> {
     let uid = unsafe { libc::getuid() };
     let mut dirs = vec![TrashDir { root: gtk::glib::user_data_dir().join("Trash"), top: None }];
-    let home_dev = std::fs::metadata(gtk::glib::user_data_dir()).ok().map(|m| std::os::unix::fs::MetadataExt::dev(&m));
-    for vol in crate::drives::read_mountinfo() {
-        for top in &vol.mount_points {
-            // The home trash already covers the drive the home folder is on.
-            let dev = std::fs::metadata(top).ok().map(|m| std::os::unix::fs::MetadataExt::dev(&m));
-            if dev.is_some() && dev == home_dev {
-                continue;
-            }
-            for root in [top.join(format!(".Trash-{uid}")), top.join(".Trash").join(uid.to_string())] {
-                if root.join("files").is_dir() {
-                    dirs.push(TrashDir { root, top: Some(top.clone()) });
-                }
+    let tops: Vec<PathBuf> = match std::env::var_os(VOLUME_SEAM) {
+        Some(stand_ins) => std::env::split_paths(&stand_ins).filter(|p| !p.as_os_str().is_empty()).collect(),
+        None => {
+            let home_dev = std::fs::metadata(gtk::glib::user_data_dir()).ok().map(|m| std::os::unix::fs::MetadataExt::dev(&m));
+            crate::drives::read_mountinfo()
+                .into_iter()
+                .flat_map(|vol| vol.mount_points)
+                // The home trash already covers the drive the home folder is on.
+                .filter(|top| {
+                    let dev = std::fs::metadata(top).ok().map(|m| std::os::unix::fs::MetadataExt::dev(&m));
+                    !(dev.is_some() && dev == home_dev)
+                })
+                .collect()
+        }
+    };
+    for top in tops {
+        for root in [top.join(format!(".Trash-{uid}")), top.join(".Trash").join(uid.to_string())] {
+            if root.join("files").is_dir() {
+                dirs.push(TrashDir { root, top: Some(top.clone()) });
             }
         }
     }

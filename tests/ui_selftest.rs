@@ -872,6 +872,21 @@ with zipfile.ZipFile("{w}/test.zip", "w", zipfile.ZIP_DEFLATED) as z:
 }
 
 #[test]
+#[cfg(unix)]
+fn the_trash_of_another_volume_is_watched() {
+    // The harness hands the trash page `$T/volumes` as the top of the only other volume, so its trash stands in
+    // for a USB stick's, and none the machine has mounted is ever read or emptied.
+    run("trash_volumes.fbt", |t| {
+        let uid = unsafe { libc::getuid() };
+        let trash = t.join(format!("volumes/.Trash-{uid}"));
+        std::fs::create_dir_all(trash.join("files")).unwrap();
+        std::fs::create_dir_all(trash.join("info")).unwrap();
+        std::fs::write(trash.join("files/Kaufbeleg.eml"), "From: shop\n\nreceipt").unwrap();
+        std::fs::write(trash.join("info/Kaufbeleg.eml.trashinfo"), "[Trash Info]\nPath=Kaufbeleg.eml\nDeletionDate=2026-12-12T21:53:00\n").unwrap();
+    });
+}
+
+#[test]
 fn an_epub_is_entered_like_a_zip() {
     if !failbrauwser::archive::client::locate_helper().is_file() {
         eprintln!("fb-archive helper not built, skipping");

@@ -54,20 +54,20 @@ pub fn read_location(loc: &Location) -> Result<Vec<Item>, LoadError> {
     }
 }
 
-/// The file or directory whose changes should trigger a re-read of the location.
-pub fn watch_path(loc: &Location) -> Option<PathBuf> {
+/// The files and folders whose changes trigger a re-read of the location.
+pub fn watch_paths(loc: &Location) -> Vec<PathBuf> {
     match loc {
-        Location::Dir(p) => Some(p.clone()),
+        Location::Dir(p) => vec![p.clone()],
         // Any change to the archive file (ours or another program's) re-reads it.
-        Location::Archive(a) => Some(a.file.clone()),
-        // New arrivals and removals show up in the home trash's files folder.
+        Location::Archive(a) => vec![a.file.clone()],
+        // New arrivals and removals show up in the files folder of the trash they are in: the home trash, and
+        // the trash of every other mounted volume (`.Trash-<uid>` at its top), each watched on its own.
         Location::Trash => {
-            let files = gtk::glib::user_data_dir().join("Trash/files");
-            let _ = std::fs::create_dir_all(&files);
-            Some(files)
+            let _ = std::fs::create_dir_all(gtk::glib::user_data_dir().join("Trash/files"));
+            failbrauwser::trash::trash_dirs().iter().map(|d| d.files()).collect()
         }
         // A remote folder has nothing local to watch; reloads are manual or navigational.
-        Location::Drives | Location::Search(_) | Location::Network(_) | Location::Remote(_) => None,
+        Location::Drives | Location::Search(_) | Location::Network(_) | Location::Remote(_) => Vec::new(),
     }
 }
 
