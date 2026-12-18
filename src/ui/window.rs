@@ -269,6 +269,9 @@ impl Window {
         });
 
         super::extensions::pane_created(self, &pane);
+        if self.chooser.borrow().is_some() {
+            pane.set_chooser_mode(true);
+        }
         let page = self.notebook.append_page(&pane.root, Some(&label_box));
         self.notebook.set_tab_reorderable(&pane.root, true);
         self.panes.borrow_mut().push(pane.clone());

@@ -102,6 +102,9 @@ pub struct Pane {
     filter: RefCell<failbrauwser::search::Query>,
     /// Files of a type a file chooser asks for (folders are always shown).
     type_filter: RefCell<Option<failbrauwser::chooser::Filter>>,
+    /// True while hosted inside a file chooser window: activating an archive picks it
+    /// instead of browsing into it.
+    chooser_mode: Cell<bool>,
     /// A search is running for this tab; cancelled when it goes elsewhere.
     search_cancel: RefCell<Option<std::sync::Arc<std::sync::atomic::AtomicBool>>>,
     searching: Cell<bool>,
@@ -245,6 +248,7 @@ impl Pane {
             right_press: RefCell::new(None),
             filter: RefCell::new(failbrauwser::search::Query::new("")),
             type_filter: RefCell::new(None),
+            chooser_mode: Cell::new(false),
             search_cancel: RefCell::new(None),
             searching: Cell::new(false),
         });
@@ -335,6 +339,12 @@ impl Pane {
     pub fn set_type_filter(&self, f: Option<failbrauwser::chooser::Filter>) {
         *self.type_filter.borrow_mut() = f;
         self.refilter();
+    }
+
+    /// Marks this pane as belonging to a file chooser window so activating an archive or
+    /// disk image selects it rather than browsing inside it.
+    pub fn set_chooser_mode(&self, on: bool) {
+        self.chooser_mode.set(on);
     }
 
     pub fn item_named(&self, name: &str) -> Option<Item> {
@@ -2098,10 +2108,12 @@ impl Pane {
             }
             return;
         }
-        if let Some(loc) = items.iter().find_map(|i| backend::enter_as_folder(&self.location(), i)) {
-            if items.len() == 1 {
-                self.navigate(loc);
-                return;
+        if !self.chooser_mode.get() {
+            if let Some(loc) = items.iter().find_map(|i| backend::enter_as_folder(&self.location(), i)) {
+                if items.len() == 1 {
+                    self.navigate(loc);
+                    return;
+                }
             }
         }
         let files: Vec<Item> = items.into_iter().filter(|i| !i.is_dir_like()).collect();
