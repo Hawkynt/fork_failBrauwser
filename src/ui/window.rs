@@ -507,7 +507,7 @@ impl Window {
         self.add_action("open-in-tab", |w| {
             let p = w.current_pane();
             for i in p.selected_items().iter().filter(|i| i.is_dir_like()) {
-                if let Some(l) = p.location().child(&i.display_name()) {
+                if let Some(l) = i.folder_location(&p.location()) {
                     w.add_tab(l, false);
                 }
             }
